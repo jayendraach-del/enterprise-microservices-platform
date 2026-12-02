@@ -132,7 +132,3 @@ Services use environment variables with local defaults. Do not commit secrets. F
 - Health and readiness visibility
 - Automated build verification
 - Incremental delivery with documented trade-offs
-
-## License
-
-MIT. See [LICENSE](LICENSE).
