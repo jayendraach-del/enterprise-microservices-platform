@@ -40,7 +40,7 @@ public class OrderController {
         return OrderResponse.from(saved);
     }
 
-    @GetMapping("/{id}") OrderResponse get(@PathVariable UUID id) {
+    @GetMapping("/{id}") OrderResponse get(@PathVariable("id") UUID id) {
         return repository.findById(id).map(OrderResponse::from)
             .orElseThrow(() -> new IllegalArgumentException("Order not found: " + id));
     }
