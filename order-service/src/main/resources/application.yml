@@ -34,3 +34,5 @@ management:
 app:
   kafka:
     order-created-topic: order-created
+  outbox:
+    poll-interval-ms: 5000
