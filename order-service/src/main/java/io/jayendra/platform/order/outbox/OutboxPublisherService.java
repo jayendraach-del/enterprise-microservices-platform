@@ -68,7 +68,7 @@ public class OutboxPublisherService {
 
     private void recordFailure(OutboxEvent event, Exception ex) {
 
-        int
+        int nextAttempt
         = event.getAttempts() + 1;
 
         long delaySeconds = Math.min(

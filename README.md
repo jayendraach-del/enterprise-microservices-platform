@@ -14,6 +14,7 @@ This first milestone establishes three independently deployable services:
 | Customer Service | Customer profile lifecycle | 8081 |
 | Product Service | Product catalog lifecycle | 8082 |
 | Order Service | Order creation and lifecycle events | 8083 |
+| Number Printer | Prints numbers 1 through 10 on startup | — |
 
 Infrastructure:
 - Java 21 and Spring Boot 3.5
@@ -66,6 +67,7 @@ Each service owns its data store. Services do not directly query another service
    mvn -pl customer-service spring-boot:run
    mvn -pl product-service spring-boot:run
    mvn -pl order-service spring-boot:run
+   mvn -pl number-printer spring-boot:run
    ```
 
 4. Check health:
