@@ -10,11 +10,15 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class OutboxPublisherService {
 
     private static final int MAX_ATTEMPTS = 10;
+    private static final Logger log =
+            LoggerFactory.getLogger(OutboxPublisherService.class);
 
     private final OutboxEventRepository repository;
     private final KafkaTemplate<String, String> kafka;
@@ -68,8 +72,7 @@ public class OutboxPublisherService {
 
     private void recordFailure(OutboxEvent event, Exception ex) {
 
-        int nextAttempt
-        = event.getAttempts() + 1;
+        int nextAttempt = event.getAttempts() + 1;
 
         long delaySeconds = Math.min(
                 256L,
@@ -78,19 +81,31 @@ public class OutboxPublisherService {
 
         boolean terminal = nextAttempt >= MAX_ATTEMPTS;
 
+        Throwable cause = ex;
+
+        while (cause.getCause() != null
+                && cause.getCause() != cause) {
+            cause = cause.getCause();
+        }
+
+        String errorMessage = cause.toString();
+
         event.recordFailure(
-                ex.getMessage(),
+                errorMessage,
                 Instant.now().plusSeconds(delaySeconds),
                 terminal
         );
 
-        System.err.println(
-                "Outbox publishing failed. Event: "
-                        + event.getId()
-                        + ", attempt: "
-                        + nextAttempt
-                        + ", terminal: "
-                        + terminal
+        log.error(
+                "Outbox publishing failed. eventId={}, aggregateId={}, " +
+                        "attempt={}, terminal={}, retryDelaySeconds={}",
+                event.getId(),
+                event.getAggregateId(),
+                nextAttempt,
+                terminal,
+                delaySeconds,
+                ex
         );
     }
+
 }
