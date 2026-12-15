@@ -7,13 +7,14 @@ A production-oriented learning portfolio project demonstrating how to design, im
 
 ## Current scope
 
-This first milestone establishes three independently deployable services:
+The platform includes four independently deployable services:
 
 | Service | Responsibility | Local port |
 |---|---|---:|
 | Customer Service | Customer profile lifecycle | 8081 |
 | Product Service | Product catalog lifecycle | 8082 |
 | Order Service | Order creation and lifecycle events | 8083 |
+| Inventory Service | Stock initialization and lookup | 8084 |
 | Number Printer | Prints numbers 1 through 10 on startup | — |
 
 Infrastructure:
@@ -25,6 +26,19 @@ Infrastructure:
 - Bean Validation and centralized API error responses
 - Docker Compose for local infrastructure
 
+## Inventory setup
+
+New PostgreSQL volumes create `inventory_db` automatically. For an existing volume,
+run this once with PostgreSQL running. It creates only missing databases.
+
+```sh
+docker compose exec -T postgres psql -U platform -d postgres -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/01-init.sql
+```
+
+Send `{"productId":"11111111-1111-1111-1111-111111111111","availableQuantity":10}`
+to `POST /api/v1/inventory`. Reserved stock starts at zero. Repeating initialization
+returns 409. Use `GET /api/v1/inventory/{productId}` to read stock.
+
 ## Architecture
 
 ```mermaid
@@ -32,6 +46,8 @@ flowchart LR
   Client[API Client] --> C[Customer Service :8081]
   Client --> P[Product Service :8082]
   Client --> O[Order Service :8083]
+  Client --> I[Inventory Service :8084]
+  I --> IDB[(inventory_db)]
   C --> CDB[(customer_db)]
   P --> PDB[(product_db)]
   O --> ODB[(order_db)]
@@ -67,6 +83,7 @@ Each service owns its data store. Services do not directly query another service
    mvn -pl customer-service spring-boot:run
    mvn -pl product-service spring-boot:run
    mvn -pl order-service spring-boot:run
+   mvn -pl inventory-service spring-boot:run
    mvn -pl number-printer spring-boot:run
    ```
 
@@ -76,6 +93,7 @@ Each service owns its data store. Services do not directly query another service
    curl http://localhost:8081/actuator/health
    curl http://localhost:8082/actuator/health
    curl http://localhost:8083/actuator/health
+   curl http://localhost:8084/actuator/health
    ```
 
 ## Sample API calls
