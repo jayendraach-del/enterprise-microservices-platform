@@ -21,5 +21,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Start PostgreSQL for integration tests
+        run: docker compose up -d --wait postgres
       - name: Verify build
         run: mvn --batch-mode --no-transfer-progress clean verify

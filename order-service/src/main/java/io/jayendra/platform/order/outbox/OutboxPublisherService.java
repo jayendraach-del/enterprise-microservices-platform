@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
 public class OutboxPublisherService {
 
     private static final int MAX_ATTEMPTS = 10;
-    private static final Logger log =
+    private static final Logger logger =
             LoggerFactory.getLogger(OutboxPublisherService.class);
 
     private final OutboxEventRepository repository;
@@ -54,9 +54,7 @@ public class OutboxPublisherService {
 
                 event.markPublished();
 
-                System.out.println(
-                        "Published outbox event: " + event.getId()
-                );
+                logger.info("Published outbox event: {}", event.getId());
 
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
@@ -96,7 +94,7 @@ public class OutboxPublisherService {
                 terminal
         );
 
-        log.error(
+        logger.error(
                 "Outbox publishing failed. eventId={}, aggregateId={}, " +
                         "attempt={}, terminal={}, retryDelaySeconds={}",
                 event.getId(),

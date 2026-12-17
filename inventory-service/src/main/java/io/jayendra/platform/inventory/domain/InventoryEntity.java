@@ -36,6 +36,14 @@ public class InventoryEntity {
         this.reservedQuantity = 0;
     }
 
+    public void reserve(int quantity) {
+        if (quantity <= 0 || quantity > availableQuantity) {
+            throw new IllegalArgumentException("Invalid reservation quantity");
+        }
+        reservedQuantity = Math.addExact(reservedQuantity, quantity);
+        availableQuantity -= quantity;
+    }
+
     public UUID getId() { return id; }
     public UUID getProductId() { return productId; }
     public int getAvailableQuantity() { return availableQuantity; }

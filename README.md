@@ -14,7 +14,7 @@ The platform includes four independently deployable services:
 | Customer Service | Customer profile lifecycle | 8081 |
 | Product Service | Product catalog lifecycle | 8082 |
 | Order Service | Order creation and lifecycle events | 8083 |
-| Inventory Service | Stock initialization and lookup | 8084 |
+| Inventory Service | Stock initialization, lookup and order reservations | 8084 |
 | Number Printer | Prints numbers 1 through 10 on startup | — |
 
 Infrastructure:
@@ -51,10 +51,33 @@ flowchart LR
   C --> CDB[(customer_db)]
   P --> PDB[(product_db)]
   O --> ODB[(order_db)]
-  O --> K[(Kafka: order-events)]
+  O --> K[(Kafka: order-created)]
+  K --> I
 ```
 
-Each service owns its data store. Services do not directly query another service's database. The order service publishes an `OrderCreated` event to Kafka after persisting an order.
+Each service owns its data store. Order creation writes the order and a serialized
+`OrderCreatedEvent` to the same database transaction. The outbox publisher reuses
+that payload on retries. Version 1 includes a UUID `eventId`, integer `eventVersion`,
+`orderId`, `customerId`, `productId`, positive integer `quantity` and `occurredAt`.
+Legacy messages without an event ID use the order ID for deduplication.
+
+### Inventory consumer
+
+The `inventory-service` group reads `order-created` from the earliest retained offset
+when it has no committed position. Initialize stock before first startup if historical
+orders should reserve it. Missing or insufficient stock creates a final `REJECTED`
+reservation. Restocking and replaying the same order will not change that decision.
+
+PostgreSQL commits the event claim, unique order reservation and stock change together.
+Kafka commits the record offset afterward. A crash between commits can cause redelivery.
+Keep processed IDs and reservations for the entire replay window.
+
+Technical failures get three retries one second apart. Malformed messages and unsupported
+versions go directly to `order-created.DLT`. Monitor the dead-letter topic and consumer
+lag. Provision both topics when auto-creation is disabled. If dead-letter publishing
+fails the record remains eligible for redelivery and can block its partition.
+After investigating, replay corrected messages to the source topic with their original IDs.
+Dead-letter writes can repeat after a crash. There is no automatic replay.
 
 ## Prerequisites
 
@@ -122,7 +145,9 @@ curl -X POST http://localhost:8083/api/v1/orders \
   -d '{"customerId":"00000000-0000-0000-0000-000000000001","productId":"00000000-0000-0000-0000-000000000002","quantity":1}'
 ```
 
-The order API currently validates request shape and persists the order. Cross-service customer/product existence checks, inventory reservation, payment authorization, and a transactional outbox are planned milestones, not yet implemented.
+Inventory decisions remain local. Order status stays `CREATED` until outcome publishing
+and order coordination are implemented. Customer and product existence checks and
+payment authorization are also pending.
 
 ## Configuration
 
@@ -136,8 +161,8 @@ Services use environment variables with local defaults. Do not commit secrets. F
 - [x] Validation, consistent error payloads, health endpoints
 - [x] Docker Compose infrastructure and CI workflow
 - [ ] API Gateway and service-to-service authentication
-- [ ] Idempotency keys and transactional outbox
-- [ ] Inventory reservation and Saga orchestration
+- [x] Transactional outbox and idempotent inventory reservation
+- [ ] HTTP idempotency keys, inventory outcome events and Saga orchestration
 - [ ] Resilience4j retries, timeouts, and circuit breakers
 - [ ] Testcontainers integration tests and contract tests
 - [ ] OpenTelemetry, Prometheus, and Grafana

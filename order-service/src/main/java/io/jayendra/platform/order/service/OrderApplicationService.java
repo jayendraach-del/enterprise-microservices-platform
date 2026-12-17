@@ -45,6 +45,8 @@ public class OrderApplicationService {
 
         // 2. Create the event
         OrderCreatedEvent event = new OrderCreatedEvent(
+                UUID.randomUUID(),
+                1,
                 order.getId(),
                 order.getCustomerId(),
                 order.getProductId(),
